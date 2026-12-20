@@ -1,0 +1,124 @@
+{
+  "levels": {
+    "CRITICAL": 5,
+    "DEBUG": 567,
+    "ERROR": 47,
+    "INFO": 1157,
+    "WARNING": 331
+  },
+  "errors_by_hour_msk": {
+    "00": 0,
+    "01": 1,
+    "02": 2,
+    "03": 1,
+    "04": 12,
+    "05": 3,
+    "06": 3,
+    "07": 0,
+    "08": 0,
+    "09": 1,
+    "10": 2,
+    "11": 3,
+    "12": 4,
+    "13": 3,
+    "14": 3,
+    "15": 3,
+    "16": 1,
+    "17": 0,
+    "18": 0,
+    "19": 2,
+    "20": 1,
+    "21": 1,
+    "22": 0,
+    "23": 1
+  },
+  "top_errors": [
+    [
+      "Очередь заказов переполнена: <N> задач | ждём",
+      11
+    ],
+    [
+      "Таймаут <N> мс при запросе к складу",
+      8
+    ],
+    [
+      "Retry <N> of <N> failed | queue=orders",
+      7
+    ],
+    [
+      "Write to disk sda<N> failed",
+      7
+    ],
+    [
+      "Job <N> crashed with exit code <N>",
+      4
+    ]
+  ],
+  "longest_gap": {
+    "start": "2026-10-25T04:15:45+03:00",
+    "end": "2026-10-25T04:47:29+03:00",
+    "seconds": 1904
+  },
+  "bad_lines": [
+    {
+      "file": "cdn.log",
+      "line_no": 147,
+      "reason": "неизвестный уровень 'WARN'"
+    },
+    {
+      "file": "cdn.log",
+      "line_no": 511,
+      "reason": "неизвестный уровень 'Critical'"
+    },
+    {
+      "file": "gateway.log",
+      "line_no": 43,
+      "reason": "ожидал 3 части через ' | ', а нашёл 1"
+    },
+    {
+      "file": "gateway.log",
+      "line_no": 67,
+      "reason": "minute must be in 0..59"
+    },
+    {
+      "file": "gateway.log",
+      "line_no": 200,
+      "reason": "неизвестный уровень 'INF2026-10-25T13:59:00'"
+    },
+    {
+      "file": "orders.log",
+      "line_no": 252,
+      "reason": "неизвестный уровень 'CRIT'"
+    },
+    {
+      "file": "search.log",
+      "line_no": 115,
+      "reason": "неизвестный уровень 'INF2026-10-24T15:31:45Z'"
+    },
+    {
+      "file": "search.log",
+      "line_no": 328,
+      "reason": "ожидал 3 части через ' | ', а нашёл 1"
+    },
+    {
+      "file": "search.log",
+      "line_no": 386,
+      "reason": "неизвестный уровень 'NOTICE'"
+    },
+    {
+      "file": "worker.log",
+      "line_no": 8,
+      "reason": "hour must be in 0..23"
+    },
+    {
+      "file": "worker.log",
+      "line_no": 127,
+      "reason": "ожидал 3 части через ' | ', а нашёл 2"
+    },
+    {
+      "file": "worker.log",
+      "line_no": 421,
+      "reason": "day is out of range for month"
+    }
+  ]
+}

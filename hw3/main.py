@@ -95,8 +95,66 @@ def parse_log_file(path: Path, lines: list[str]) -> None:
                 error_counts[template] = error_counts.get(template, 0) + 1
 
 
+def find_longest_gap(events: list[LogEvent]) -> tuple[LogEvent, LogEvent] | None:
+    ordered = sorted(events, key=lambda event: event.moment_utc)
+    if len(ordered) < 2:
+        return None
+
+    best_start, best_end = ordered[0], ordered[1]
+    for start, end in zip(ordered[1:], ordered[2:]):
+        if end.moment_utc - start.moment_utc > best_end.moment_utc - best_start.moment_utc:
+            best_start, best_end = start, end
+
+    return best_start, best_end
+
+
+class GapReport(TypedDict):
+    start: str
+    end: str
+    seconds: int
+
+
+class Report(TypedDict):
+    levels: dict[str, int]
+    errors_by_hour_msk: dict[str, int]
+    top_errors: list[tuple[str, int]]
+    longest_gap: GapReport | None
+    bad_lines: list[dict[str, str | int]]
+
+
+def build_report(
+    levels: dict[str, int],
+    errors_by_hour_msk: dict[str, int],
+    error_counts: dict[str, int],
+    gap_events: tuple[LogEvent, LogEvent] | None,
+    bad_lines: list[dict[str, str | int]],
+) -> Report:
+    top_errors = sorted(error_counts.items(), key=lambda item: (-item[1], item[0]))[:5]
+    longest_gap: GapReport | None = None
+    if gap_events is not None:
+        start_event, end_event = gap_events
+        start, end = start_event.moment_utc, end_event.moment_utc
+        longest_gap = {
+            "start": start.astimezone(moscow_zone).isoformat(),
+            "end": end.astimezone(moscow_zone).isoformat(),
+            "seconds": int((end - start).total_seconds()),
+        }
+
+    return {
+        "levels": dict(sorted(levels.items())),
+        "errors_by_hour_msk": errors_by_hour_msk,
+        "top_errors": top_errors,
+        "longest_gap": longest_gap,
+        "bad_lines": bad_lines,
+    }
 
 
 logs_dir = Path(__file__).resolve().parent / "logs"
 for path in sorted(logs_dir.glob("*.log")):
     parse_log_file(path, read_log(path).splitlines())
+
+gap_events = find_longest_gap(events)
+report = build_report(levels, errors_by_hour_msk, error_counts, gap_events, bad_lines)
+with (logs_dir.parent / "report.json").open("w", encoding="utf-8") as report_file:
+    json.dump(report, report_file, ensure_ascii=False, indent=2)
+    report_file.write("\n")
