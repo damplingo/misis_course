@@ -115,10 +115,13 @@ while True:
             print(f"Введите номер месяца от 1 до {len(MONTHS)}.")
             continue
         print_calendar(year, int(month_text))
-    elif leap_year(year):
-        print(f"{year} — високосный год.")
     else:
-        print(f"{year} — невисокосный год.")
+        is_leap = leap_year(year)
+        days_column = 2 if is_leap else 1
+        days_in_year = sum(month[days_column] for month in MONTHS)
+        year_type = "високосный" if is_leap else "невисокосный"
+        print(f"{year} — {year_type} год.")
+        print(f"Дней в году: {days_in_year}.")
     break
 
 
