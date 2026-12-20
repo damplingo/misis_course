@@ -148,6 +148,42 @@ def build_report(
         "bad_lines": bad_lines,
     }
 
+def format_text_report(report: Report, gap_events: tuple[LogEvent, LogEvent] | None) -> str:
+    lines = ["Отчёт по серверным логам", "", "Самый длинный промежуток без записей:"]
+    gap = report["longest_gap"]
+    if gap is None or gap_events is None:
+        lines.append("  Меньше двух корректных записей.")
+    else:
+        hours, remainder = divmod(gap["seconds"], 3600)
+        minutes, seconds = divmod(remainder, 60)
+        start = gap["start"].replace("T", " ")
+        end = gap["end"].replace("T", " ")
+        for label, moment, event in zip(("Начало", "Конец"), (start, end), gap_events):
+            lines.append(f"  {label} (МСК): {moment}")
+            lines.append(f"    {event.file}, строка {event.line_no} | {event.level} | {event.message}")
+        lines.append(f"  Длительность: {hours} ч {minutes} мин {seconds} с")
+
+    lines.extend(["", "Записи по уровням:"])
+    for level, count in report["levels"].items():
+        lines.append(f"  {level}: {count}")
+
+    lines.extend(["", "Ошибки ERROR по часам (МСК):"])
+    for hour, count in report["errors_by_hour_msk"].items():
+        lines.append(f"  {hour}:00 — {count}")
+
+    lines.extend(["", "Топ-5 шаблонов ошибок:"])
+    if not report["top_errors"]:
+        lines.append("  Ошибок ERROR нет.")
+    for rank, (template, count) in enumerate(report["top_errors"], start=1):
+        lines.append(f"  {rank}. {template} — {count}")
+
+    lines.extend(["", f"Битые строки ({len(report['bad_lines'])}):"])
+    if not report["bad_lines"]:
+        lines.append("  Битых строк нет.")
+    for entry in report["bad_lines"]:
+        lines.append(f"  {entry['file']}, строка {entry['line_no']}: {entry['reason']}")
+
+    return "\n".join(lines) + "\n"
 
 logs_dir = Path(__file__).resolve().parent / "logs"
 for path in sorted(logs_dir.glob("*.log")):
@@ -158,3 +194,4 @@ report = build_report(levels, errors_by_hour_msk, error_counts, gap_events, bad_
 with (logs_dir.parent / "report.json").open("w", encoding="utf-8") as report_file:
     json.dump(report, report_file, ensure_ascii=False, indent=2)
     report_file.write("\n")
+(logs_dir.parent / "report.txt").write_text(format_text_report(report, gap_events), encoding="utf-8")
