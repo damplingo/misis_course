@@ -1,0 +1,102 @@
+# === ВАРИАНТ ===
+# ДЗ3 · вариант для: damplingo
+# Логи — в папке hw3/logs/ (их создал hw_variant.py). Файл <сервер>.log пишет сервер <сервер>.
+# SERVER_TIMEZONES: сервер -> часовой пояс, где он стоит (имя для zoneinfo.ZoneInfo).
+# Время в строке без пояса (без Z и без +03:00) — местное время сервера в этом поясе.
+SERVER_TIMEZONES = {
+    "cdn": "Europe/Lisbon",
+    "gateway": "Asia/Tokyo",
+    "orders": "America/New_York",
+    "search": "UTC",
+    "worker": "Europe/Madrid",
+}
+# === КОНЕЦ ВАРИАНТА ===
+import json
+import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import TypedDict
+from zoneinfo import ZoneInfo
+
+
+@dataclass(frozen=True)
+class LogEvent:
+    moment_utc: datetime
+    file: str
+    line_no: int
+    level: str
+    message: str
+
+
+LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
+bad_lines: list[dict[str, str | int]] = []
+levels: dict[str, int] = {level: 0 for level in LEVELS}
+events: list[LogEvent] = []
+moscow_zone = ZoneInfo("Europe/Moscow")
+errors_by_hour_msk: dict[str, int] = {f"{hour:02d}": 0 for hour in range(24)}
+error_counts: dict[str, int] = {}
+
+
+def read_log(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        return path.read_text(encoding="cp1251")
+
+
+def parse_log_line(line: str) -> tuple[datetime, str, str]:
+    """Разбирает строку вида '2026-10-25 02:30:00 | ERROR | Нет связи с базой'."""
+    parts = line.strip().split(" | ", maxsplit=2)
+    if len(parts) != 3:
+        raise ValueError(f"ожидал 3 части через ' | ', а нашёл {len(parts)}")
+    moment_text, level, message = parts
+    if level not in LEVELS:
+        raise ValueError(f"неизвестный уровень {level!r}")
+    if "T" not in moment_text and " " not in moment_text:
+        raise ValueError(f"ожидала 'T' или пробел между датой и временем: {moment_text!r}")
+    moment = datetime.fromisoformat(moment_text)
+    return moment, level, message
+
+def parse_log_file(path: Path, lines: list[str]) -> None:
+    previous_utc = None
+    for line_no, line in enumerate(lines, start=1):
+        if not line.strip():
+            continue
+        try:
+            moment, level, message = parse_log_line(line)
+        except ValueError as error:
+            print(f"{path.name}, строка {line_no}: {error}")
+            bad_lines.append({
+                "file": path.name,
+                "line_no": line_no,
+                "reason": str(error),
+            })
+        else:
+            levels[level] += 1
+            if moment.tzinfo is None:
+                server_zone = ZoneInfo(SERVER_TIMEZONES[path.stem])
+                local_time = moment.replace(tzinfo=server_zone)
+                moment_utc = local_time.astimezone(timezone.utc)
+                if previous_utc is not None and moment_utc < previous_utc:
+                    # Первый проход двойного часа нарушил бы порядок записей.
+                    second_utc = local_time.replace(fold=1).astimezone(timezone.utc)
+                    if second_utc > moment_utc:
+                        moment_utc = second_utc
+            else:
+                moment_utc = moment.astimezone(timezone.utc)
+
+            events.append(LogEvent(moment_utc, path.name, line_no, level, message))
+            previous_utc = moment_utc
+            if level == "ERROR":
+                hour_msk = moment_utc.astimezone(moscow_zone).strftime("%H")
+                errors_by_hour_msk[hour_msk] += 1
+                template = re.sub(r"\d+", "<N>", message)
+                error_counts[template] = error_counts.get(template, 0) + 1
+
+
+
+
+logs_dir = Path(__file__).resolve().parent / "logs"
+for path in sorted(logs_dir.glob("*.log")):
+    parse_log_file(path, read_log(path).splitlines())
